@@ -155,3 +155,24 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# KM Analytics: worktrees, private evidence, local secrets and database files
+/staging/
+/data/
+.dev.vars*
+.wrangler/
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3-shm
+*.sqlite3-wal
+*.db
+*.db-shm
+*.db-wal
+*.dump
+*.sql.gz
+*.sql.dump
+*.pem
+*.key
+.DS_Store
