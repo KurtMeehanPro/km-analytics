@@ -4,8 +4,9 @@ import { renderReport, REPORT_CSP } from './dashboard.mjs';
 const PORTFOLIO_ORIGIN='https://kurtmeehanpro.github.io';
 const MATRIX=Object.freeze({
   'portfolio/splash':Object.freeze(['page_view','projects_click']),
-  'portfolio/projects':Object.freeze(['page_view','little_updraft_click','survive_titanic_click','russian_nesting_dolls_click','code_click']),
-  'survive-titanic/home':Object.freeze(['page_view','prediction'])
+  'portfolio/projects':Object.freeze(['page_view','little_updraft_click','survive_titanic_click','russian_nesting_dolls_click','code_click','dots_and_dashes_click']),
+  'survive-titanic/home':Object.freeze(['page_view','prediction']),
+  'dots_and_dashes/app':Object.freeze(['page_view','playback_start'])
 });
 const LABELS=Object.freeze({
   'portfolio/splash/page_view':'Splash views',
@@ -15,8 +16,11 @@ const LABELS=Object.freeze({
   'portfolio/projects/survive_titanic_click':'Survive Titanic card clicks',
   'portfolio/projects/russian_nesting_dolls_click':'Russian Nesting Dolls video clicks',
   'portfolio/projects/code_click':'Code card clicks',
+  'portfolio/projects/dots_and_dashes_click':'Dots and Dashes card clicks',
   'survive-titanic/home/page_view':'Titanic page views',
-  'survive-titanic/home/prediction':'Titanic predictions'
+  'survive-titanic/home/prediction':'Titanic predictions',
+  'dots_and_dashes/app/page_view':'Dots and Dashes page views',
+  'dots_and_dashes/app/playback_start':'Playback starts'
 });
 const INSERT_COUNT=`INSERT INTO project_counts(day,project,page,event,count)
   VALUES(date('now'),?1,?2,?3,1)
@@ -143,6 +147,7 @@ async function summary(db,url){
   const html='<h1>KM Analytics</h1><p>Private dashboard · aggregate counts by UTC receipt day</p>'+ranges+
     '<section><h2>Portfolio</h2>'+table('portfolio/')+'</section>'+
     '<section><h2>Survive Titanic</h2>'+table('survive-titanic/')+'</section>'+
+    '<section><h2>Dots and Dashes</h2>'+table('dots_and_dashes/')+'</section>'+
     '<section><h2>Little Updraft</h2><p><a href="/private/report/little-updraft">Open full flight report</a></p></section>'+
     '<p>Events are counts, not unique visitors. No cross-visit identification is collected.</p>';
   return {status:200,body:safeHTML(html)};

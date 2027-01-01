@@ -1,85 +1,95 @@
-# KM Analytics · Code card update (#18)
+# KM Analytics for Dots and Dashes
 
-This private candidate updates the shared Worker and its existing D1 database.
-It introduces one anonymous daily counter and one private Portfolio report row,
-**Code card clicks**. It does not infer historical clicks. An empty date range
-shows zero. Existing link and video counts retain their meanings.
+## Scope and privacy
 
-## Event contract
+The single Worker serves the portfolio, Survive Titanic, Dots and Dashes and
+Little Updraft. Migration 0004 expands the existing daily counter allowlist.
+It creates no visitor or message table. The card belongs to Portfolio and
+app events appear in a separate Dots and Dashes section of the authenticated
+report. All dates use the UTC day the Worker receives the event. Each
+accepted request adds one. Missing events cannot be inferred or backfilled.
 
-The deployed sender posts to `/project-event` with a plain UTF-8 text body
-containing exactly the three JSON strings `project`, `page`, and `event`.
-The Worker adds one to the matching UTC receipt day. It rejects supplied counts
-and extra fields. Send once per action, with credentials omitted and no referrer.
-There is no client ID, stored URL, event timestamp or retry token in this table.
+Keep the existing POST to `/project-event`. Use `text/plain;charset=UTF-8`
+with a JSON object containing only three string fields. Omit credentials,
+set the referrer policy to `no-referrer`, and omit query parameters. Send
+once per action without retries. Duplicate receipts increment twice.
 
-| Project | Page | Allowed events |
+| project | page | event |
 |---|---|---|
 | portfolio | splash | page_view, projects_click |
-| portfolio | projects | page_view, little_updraft_click, survive_titanic_click, russian_nesting_dolls_click, code_click |
+| portfolio | projects | page_view, little_updraft_click, survive_titanic_click, russian_nesting_dolls_click, code_click, dots_and_dashes_click |
 | survive-titanic | home | page_view, prediction |
+| dots_and_dashes | app | page_view, playback_start |
 
-The allowlisted origin limits browser submissions. A non-browser client can
-forge Origin. Keep the current private report authentication, secrets, binding,
-no-store headers and logging policy. Never add a migration route to this Worker.
+- Count a Dots card activation on Projects independently from an app view.
+- Count an app page view on `pageshow`, including a history restore. Changing
+  the fragment or switching views within the document does not add a view.
+- Count each deliberate message playback start, including Replay, from either
+  view. Exclude preview taps, typing, tree selection, switching to Sparks,
+  copying, sharing, restoring a link, stopping and automatic completion.
+- Keep all message content, Morse input, fragments, URLs, link values, IDs,
+  personal information and client counts out of requests, reports and logs.
+  Keep request logging and body tracing off. The hosting provider handles
+  ordinary network metadata. The origin check limits browser submissions.
+  Clients outside a browser can forge the header.
 
-## Offline verification
+The private report still uses the existing secrets, no-store policy and UTC
+date filters. Little Updraft retains its separate `/event` flight protocol,
+database tables and authenticated detail report.
 
-From the backend root with Python 3 and Node 24, run
+## Local verification
+
+From the repository root with Python 3 and Node 24, run
 
 ```sh
 python3 -B analytics/build-km.py
 node --check dist/worker.js
 node --test analytics/worker.test.mjs analytics/dashboard.test.mjs analytics/km-worker.test.mjs
-shasum -a 256 dist/worker.js analytics/migrations/0003_code_click.sql
+shasum -a 256 -c RELEASE-SHA256SUMS.txt
 ```
 
-The KM tests call the built module's fetch entry point directly with fake
-requests, a local D1 adapter and in-memory SQLite. Tests wrap the entire
-migration in a transaction and force failures during the copy and after rename.
-They do not establish that a remote migration runner groups DDL correctly.
+The tests exercise the built module with synthetic requests and in-memory
+SQLite. They simulate an atomic D1 migration, including faults after the
+drop and rename. Remote transaction behavior needs a staging D1 rehearsal.
 
-## Release order for an authorized operator
+## Release order after review and authorization
 
-1. **Rehearse in isolation.** Use synthetic data and a separate staging D1
-   binding. For an empty database apply `schema.sql`, then `0002_project_counts.sql`,
-   seed a few old counters and flights, then apply `0003_code_click.sql`.
-   `0001_flight_modes.sql` is for the old flight schema only. Rehearse an
-   intentional failure after rename on a disposable copy and verify rollback.
-   Test the exact candidate Worker with staging data, including denied reports,
-   zero and incremented Code totals, a bounded UTC date range and existing routes.
-2. **Identify and snapshot.** Confirm the current KM Worker version, bound
-   `LIVE_DB` database and existing settings. Save the previous Worker and
-   frontend versions and a D1 recovery bookmark or export. Confirm the table,
-   five columns in order and constraints match `0002`, with no extra dependencies,
-   custom indexes, triggers, referencing foreign keys or `project_counts_v3`.
-   Check the migration ledger. Stop on drift or invalid counts. Capture daily
-   counter rows and grouped totals, visit and flight row counts, and index
-   definitions. Account for legitimate incoming writes during comparison.
-3. **Expand D1 first.** On an existing confirmed 0002 database apply only
-   `analytics/migrations/0003_code_click.sql`. Require one atomic operation
-   with all four statements in order. Use one [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)
-   from a trusted administrative runner or a verified atomic D1 migration
-   with only 0003 pending. D1 owns the transaction. Do not paste individual
-   statements, use separate requests, replay older migrations, or add manual
-   transaction SQL. Record completion. Verify the updated constraint, preserved
-   counters and flight history, unchanged indexes, no leftover table and clean
-   foreign keys before switching the Worker. The old Worker can keep serving.
-4. **Update the existing KM Worker.** Use the single-module UI deployment
-   artifact `dist/worker.js`. Retain `LIVE_DB`, `ALLOWED_ORIGIN`, the two report
-   secrets and security settings. Check denied access and the existing private
-   reports through the approved operator workflow. The new row should be zero
-   before any Code events. A new Worker with the old schema would return 503
-   for a valid Code event.
-5. **Publish the reviewed portfolio sender last.** Keep the existing event
-   endpoint and cache-version the sender. Confirm navigation and genuine counts
-   only when authorized. Do not generate synthetic live events or backfill.
+1. Rehearse on an isolated D1 binding with synthetic data. For an empty
+   database apply `schema.sql`, then 0002, 0003 and 0004 in order. Use
+   0001 only to upgrade the old flight schema. Practice a deliberate
+   failure after rename on a disposable copy to verify the operator's
+   migration mechanism rolls back all four statements.
+2. Verify the existing Worker version, bound `LIVE_DB`, exact 0003 table
+   definition, ordered columns, primary key, migration ledger and pending
+   files. Stop on drift, non-integer or non-positive rows, extra dependencies,
+   custom indexes, triggers, referencing foreign keys, views or a leftover
+   `project_counts_v4`. Save a recovery bookmark or export, previous Worker
+   and sender revisions, and the preflight results below. Allow for legitimate
+   concurrent events when comparing totals.
+3. On an existing confirmed 0003 database, apply **only**
+   `analytics/migrations/0004_dots_and_dashes.sql` in one atomic operation.
+   Use a verified transactional migration runner with only 0004 pending
+   or one [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)
+   from a trusted administrative runner. Record it once in the deployment
+   ledger. D1 controls the transaction. Never paste statements separately,
+   include manual transaction control or introduce a migration HTTP route.
+   Confirm every day, grouped total and flight record survived, the new
+   constraint is in place, all indexes are intact and no temporary table or
+   foreign key error remains. The prior Worker can keep serving.
+4. Update the **existing** Worker using the verified `dist/worker.js`.
+   Keep `LIVE_DB`, `ALLOWED_ORIGIN`, report credentials and security settings.
+   Check denied access and authenticated reports through the authorized
+   operator workflow. The new counters should read zero before first use.
+   Updating the Worker ahead of 0004 would return 503 for new events.
+5. Publish the reviewed, cache-versioned portfolio and app senders last.
+   Verify only with genuine user activity after authorization. Avoid
+   synthetic production events.
 
-Suggested read-only checks before and after the migration
+## Read-only comparison queries
 
 ```sql
 SELECT type, name, sql FROM sqlite_schema
-WHERE name IN ('visits','flights','flights_recent','project_counts_v3')
+WHERE name IN ('visits','flights','flights_recent','project_counts_v4')
    OR lower(sql) LIKE '%project_counts%';
 PRAGMA table_info(project_counts);
 SELECT COUNT(*) AS invalid_counts FROM project_counts
@@ -91,14 +101,14 @@ SELECT (SELECT COUNT(*) FROM visits) AS visits, (SELECT COUNT(*) FROM flights) A
 PRAGMA foreign_key_check;
 ```
 
-## Rollback
+## Recovery
 
-If the migration fails, stop and verify the original schema and data are intact.
-Investigate an ambiguous result before retrying. If the sender fails, revert
-the sender first. Leave the expanded database and compatible Worker serving
-cached clients. If the Worker itself must be reverted, restore the previous
-Worker version after the sender. The old Worker ignores stored Code rows and
-rejects new Code events from cached senders. Keep 0003 and every collected row.
-An old constraint cannot represent Code history. A whole-database restore can
-also erase newer visits, flights and other counts. Reserve recovery from the
-snapshot for confirmed corruption with a separate reconciliation plan.
+On a migration error, verify 0003 and all original data before any retry.
+Investigate an ambiguous result before applying anything again. If a sender
+fails, revert it first. Leave 0004 and the compatible Worker in place so
+cached senders can still report. If needed, restore the prior Worker next.
+It will reject new Dots events and ignore saved Dots rows in its reports.
+Keep 0004 and all collected counts. Restoring the older constraint risks
+losing Dots history, and a database rewind can also erase newer flight
+records. Reserve a database restore for confirmed corruption with an
+independently reviewed reconciliation plan.
