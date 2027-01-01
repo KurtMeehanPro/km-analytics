@@ -1,6 +1,6 @@
 # KM Analytics
 
-Shared Cloudflare Worker and D1 schema for anonymous usage analytics across the portfolio, Little Updraft, and Survive Titanic. The private dashboard reports aggregate portfolio events and game activity. The client integrations remain in their respective repositories.
+Shared Cloudflare Worker and D1 schema for anonymous usage analytics across the portfolio, Little Updraft, Survive Titanic, and Dots and Dashes. The private dashboard reports anonymous card clicks, app views, playback starts and game activity. The client integrations remain in their respective repositories.
 
 ## Build and validate
 
@@ -15,13 +15,13 @@ node --test analytics/worker.test.mjs analytics/dashboard.test.mjs analytics/km-
 shasum -a 256 -c RELEASE-SHA256SUMS.txt
 ```
 
-The builder creates one deployable Worker module in the ignored `dist/` directory. The release checksum identifies the exact accepted artifact. The tests use synthetic requests and in-memory SQLite, not the live service.
+The builder creates one deployable Worker module in the ignored `dist/` directory. The checksums pin the built Worker and the two latest counter migrations. The tests use synthetic requests and in-memory SQLite, not the live service.
 
 ## Database and deployment
 
-For a fresh database, apply `analytics/schema.sql`, then `analytics/migrations/0002_project_counts.sql`, then `analytics/migrations/0003_code_click.sql`. Migration 0001 is only for the legacy flight schema. Follow [the deployment notes](analytics/KM-DEPLOYMENT.md) for an existing database, rehearsals, migration ordering, recovery and verification.
+For a fresh database, apply `analytics/schema.sql`, then `analytics/migrations/0002_project_counts.sql`, then `analytics/migrations/0003_code_click.sql`, then `analytics/migrations/0004_dots_and_dashes.sql`. Migration 0001 is only for the legacy flight schema. Follow [the deployment notes](analytics/KM-DEPLOYMENT.md) for an existing database, rehearsals, migration ordering, recovery and verification.
 
-Baseline: Cloudflare deployed Worker version `ade2d8b8`, December 28, 2026. The version-controlled source regenerates that exact Worker artifact. No deployment is performed by the build or test commands.
+The previous release at `af8a19f` reproduces Worker version `ade2d8b8` from December 28, 2026. On that database, apply only migration 0004 before releasing the Dots and Dashes Worker and then the frontend senders. No deployment is performed by the build or test commands.
 
 ## Privacy and contributions
 
